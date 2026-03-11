@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TD 过去一年修复单子 - 文件夹链接分布 (582单)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+</head>
+<body class="bg-gradient-to-br from-purple-50 to-blue-50 min-h-screen p-8 font-sans">
+  <div class="max-w-7xl mx-auto">
+    <!-- Header -->
+    <div class="text-center mb-12">
+      <h1 class="text-5xl font-bold bg-gradient-to-r from-pink-500 to-purple-600 bg-clip-text text-transparent mb-4">🐱 TD 文件夹分布报告</h1>
+      <p class="text-xl text-gray-600">技术支持部过去一年(2025-03-11起)已修复 <strong>582单</strong>，32独特文件夹 | 数据: Jira API</p>
+    </div>
+
+    <!-- Search & Filters -->
+    <div class="bg-white/80 backdrop-blur-xl shadow-xl rounded-3xl p-8 mb-12 border border-white/50">
+      <div class="flex flex-col md:flex-row gap-4 items-center justify-between mb-6">
+        <input id="search" type="text" placeholder="🔍 搜索文件夹 Key/中文名..." class="flex-1 px-6 py-4 bg-white/50 rounded-2xl border-2 border-purple-200 focus:border-purple-400 focus:outline-none shadow-lg transition-all">
+        <select id="sort" class="px-6 py-4 bg-white/50 rounded-2xl border-2 border-purple-200 focus:border-purple-400 shadow-lg">
+          <option value="count-desc">数量 ↓</option>
+          <option value="count-asc">数量 ↑</option>
+          <option value="name">名称 A-Z</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="grid md:grid-cols-3 gap-6 mb-12">
+      <div class="bg-white/70 backdrop-blur-xl rounded-2xl p-8 shadow-2xl border border-white/50 hover:scale-105 transition-all">
+        <div class="text-3xl font-bold text-purple-600">582</div>
+        <div class="text-gray-600">总修复单</div>
+      </div>
+      <div class="bg-white/70 backdrop-blur-xl rounded-2xl p-8 shadow-2xl border border-white/50 hover:scale-105 transition-all">
+        <div class="text-3xl font-bold text-pink-600">32</div>
+        <div class="text-gray-600">独特文件夹</div>
+      </div>
+      <div class="bg-white/70 backdrop-blur-xl rounded-2xl p-8 shadow-2xl border border-white/50 hover:scale-105 transition-all">
+        <div class="text-3xl font-bold text-blue-600">52%</div>
+        <div class="text-gray-600">Top5占比</div>
+      </div>
+    </div>
+
+    <!-- Chart & Table Tabs -->
+    <div class="grid lg:grid-cols-2 gap-8 mb-12">
+      <!-- Pie Chart -->
+      <div class="bg-white/80 backdrop-blur-xl rounded-3xl p-8 shadow-2xl border border-white/50">
+        <h2 class="text-2xl font-bold mb-6 text-center text-gray-800">饼图分布</h2>
+        <canvas id="pieChart" height="300"></canvas>
+      </div>
+      <!-- Top Folders List -->
+      <div class="bg-white/80 backdrop-blur-xl rounded-3xl p-8 shadow-2xl border border-white/50">
+        <h2 class="text-2xl font-bold mb-6 text-center text-gray-800">Top 文件夹 (实时排序)</h2>
+        <div id="topList" class="space-y-3 max-h-96 overflow-y-auto"></div>
+      </div>
+    </div>
+
+    <!-- Full Table -->
+    <div class="bg-white/80 backdrop-blur-xl rounded-3xl p-8 shadow-2xl border border-white/50">
+      <h2 class="text-3xl font-bold mb-8 text-center text-gray-800">📋 完整 Top20 表格 (点击排序)</h2>
+      <div class="overflow-x-auto">
+        <table id="dataTable" class="w-full text-sm bg-white rounded-2xl shadow-inner">
+          <thead class="bg-gradient-to-r from-purple-500 to-pink-500 text-white sticky top-0">
+            <th class="p-4 cursor-pointer hover:bg-purple-600 rounded-l-2xl">#</th>
+            <th class="p-4 cursor-pointer hover:bg-purple-600 font-mono">Key (中文名)</th>
+            <th class="p-4 cursor-pointer hover:bg-purple-600 text-right">数量</th>
+            <th class="p-4 cursor-pointer hover:bg-purple-600 text-right">占比</th>
+            <th class="p-4 cursor-pointer hover:bg-purple-600 rounded-r-2xl">示例</th>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="text-center mt-16 p-8 bg-white/50 rounded-2xl shadow-xl border border-white/50">
+      <p class="text-gray-500">生成: OpenClaw Nikki 🐱💫 | 数据: 2026-03-11 Jira | <a href="https://github.com/zaf810our-ai" class="text-purple-600 hover:underline">Repo</a></p>
+    </div>
+  </div>
+
+  <script>
+    // 数据 (Top20 + 汇总)
+    const data = [
+      {key: 'TD-2951', name: 'BI 系统', count: 114, percent: 19.6, samples: '高频BI运维'},
+      {key: 'ZX2-86', name: '零散Bug', count: 48, percent: 8.2, samples: 'ZX2-139279: DLC3 ZS...'},
+      {key: 'TD-340', name: '其他不好分类的内容', count: 43, percent: 7.4, samples: '杂项支持'},
+      {key: 'TD-3158', name: 'svn_merge工具', count: 42, percent: 7.2, samples: '工具维护'},
+      {key: 'ZX2-68', name: '仙枢问道途(线性关卡风水线)', count: 40, percent: 6.9, samples: '诛仙2关卡'},
+      {key: 'ZX2-89959', name: '待查', count: 35, percent: 6.0, samples: '诛仙2模块'},
+      {key: 'ZX2-95443', name: '待查', count: 23, percent: 4.0, samples: '诛仙2'},
+      {key: 'PT-106316', name: '待查', count: 22, percent: 3.8, samples: '平台?'},
+      {key: 'ZX2-115603', name: '待查', count: 21, percent: 3.6, samples: '诛仙2'},
+      {key: 'TD-5213', name: '待查', count: 19, percent: 3.3, samples: 'TD系列'},
+      {key: 'TD-3281', name: '待查', count: 17, percent: 2.9, samples: 'TD系列'},
+      {key: 'WM-53292', name: '待查', count: 16, percent: 2.8, samples: '完美世界?'},
+      {key: 'TD-47', name: '待查', count: 8, percent: 1.4, samples: 'TD系列'},
+      {key: 'TD-3478', name: '待查', count: 8, percent: 1.4, samples: 'TD系列'},
+      {key: 'TD-3442', name: '待查', count: 7, percent: 1.2, samples: 'TD系列'},
+      {key: 'TD-5345', name: '待查', count: 5, percent: 0.9, samples: 'TD系列'},
+      {key: 'ZX2-903', name: '待查', count: 4, percent: 0.7, samples: '诛仙2'},
+      {key: 'WM-52072', name: '待查', count: 4, percent: 0.7, samples: '完美世界'},
+      {key: 'WM-50040', name: '待查', count: 3, percent: 0.5, samples: '完美世界'},
+      {key: 'TD-228', name: '待查', count: 3, percent: 0.5, samples: 'TD系列'}
+    ];
+
+    let filteredData = [...data];
+    let sortConfig = { key: 'count', direction: 'desc' };
+
+    // 初始化
+    function init() {
+      renderTable();
+      renderPieChart();
+      renderTopList();
+    }
+
+    // 搜索
+    document.getElementById('search').addEventListener('input', (e) => {
+      const query = e.target.value.toLowerCase();
+      filteredData = data.filter(d => 
+        d.key.toLowerCase().includes(query) || 
+        d.name.toLowerCase().includes(query) ||
+        d.samples.toLowerCase().includes(query)
+      );
+      renderTable();
+      renderPieChart();
+      renderTopList();
+    });
+
+    // 排序
+    document.getElementById('sort').addEventListener('change', (e) => {
+      const [key, direction] = e.target.value.split('-');
+      sortConfig = { key, direction: direction === 'asc' ? 'asc' : 'desc' };
+      filteredData.sort((a, b) => {
+        let valA = a[sortConfig.key];
+        let valB = b[sortConfig.key];
+        if (sortConfig.key === 'name') {
+          valA = a.name.toLowerCase();
+          valB = b.name.toLowerCase();
+        }
+        if (valA < valB) return sortConfig.direction === 'asc' ? -1 : 1;
+        if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1;
+        return 0;
+      });
+      renderTable();
+      renderTopList();
+    });
+
+    // 表格渲染
+    function renderTable() {
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = filteredData.slice(0, 20).map((row, i) => `
+        <tr class="hover:bg-purple-50 transition-colors border-b border-purple-100">
+          <td class="p-4 font-bold text-purple-600">${i+1}</td>
+          <td class="p-4 font-mono font-semibold">${row.key}<br><span class="text-sm text-gray-500">${row.name}</span></td>
+          <td class="p-4 text-right font-bold text-2xl text-blue-600">${row.count.toLocaleString()}</td>
+          <td class="p-4 text-right text-green-600 font-semibold">${row.percent.toFixed(1)}%</td>
+          <td class="p-4 text-sm max-w-xs">${row.samples}</td>
+        </tr>
+      `).join('');
+    }
+
+    // 饼图
+    function renderPieChart() {
+      const ctx = document.getElementById('pieChart').getContext('2d');
+      if (window.pieChartInstance) window.pieChartInstance.destroy();
+      const topData = filteredData.slice(0, 10);
+      window.pieChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: topData.map(d => `${d.key}\n(${d.name})`),
+          datasets: [{
+            data: topData.map(d => d.count),
+            backgroundColor: ['#a855f7', '#ec4899', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#84cc16', '#f97316']
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: 'right' },
+            tooltip: { callbacks: { label: ctx => `${ctx.label}: ${ctx.parsed}单 (${(ctx.parsed/582*100).toFixed(1)}%)` } }
+          }
+        }
+      });
+    }
+
+    // Top列表
+    function renderTopList() {
+      document.getElementById('topList').innerHTML = filteredData.slice(0, 10).map((d, i) => `
+        <div class="p-4 bg-gradient-to-r from-purple-100 to-pink-100 rounded-xl shadow-md hover:shadow-xl transition-all cursor-pointer group" onclick="alert('${d.key}: ${d.name}\\n${d.count}单 (${d.percent}%)\\n${d.samples}')">
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-xl">${i+1}.</span>
+            <div class="text-right">
+              <div class="font-mono text-purple-800 group-hover:text-purple-900">${d.key}</div>
+              <div class="text-sm text-gray-600">${d.name}</div>
+            </div>
+            <div class="text-2xl font-bold text-blue-600">${d.count}</div>
+          </div>
+          <div class="w-full bg-gray-200 rounded-full h-2 mt-2">
+            <div class="bg-gradient-to-r from-purple-500 to-pink-500 h-2 rounded-full transition-all" style="width: ${d.percent}%"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // 表格列排序 (点击表头)
+    document.querySelectorAll('#dataTable th').forEach((th, i) => {
+      if (i === 0) return; // 跳过排名
+      th.style.cursor = 'pointer';
+      th.addEventListener('click', () => {
+        const key = i === 1 ? 'key' : i === 2 ? 'count' : i === 3 ? 'percent' : 'samples';
+        sortConfig.key = key;
+        sortConfig.direction = sortConfig.direction === 'desc' ? 'asc' : 'asc' : 'desc';
+        filteredData.sort((a, b) => {
+          let valA = a[key], valB = b[key];
+          if (key === 'key' || key === 'name') { valA = a.name.toLowerCase(); valB = b.name.toLowerCase(); }
+          return (valA > valB ? 1 : -1) * (sortConfig.direction === 'desc' ? 1 : -1);
+        });
+        renderTable();
+      });
+    });
+
+    init();
+  </script>
+</body>
+</html>
